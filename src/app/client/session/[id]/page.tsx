@@ -18,6 +18,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
     .from('sessions')
     .select(`
       *,
+      week:weeks(week_number),
       session_log:session_logs(*),
       session_excluded_exercises(workout_exercise_id),
       session_exercise_details(workout_exercise_id, sets, reps),
@@ -31,6 +32,9 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
     .single()
 
   if (!session) redirect('/client')
+
+  const weekNumber = Array.isArray(session.week) ? (session.week as any)[0]?.week_number : (session.week as any)?.week_number
+  const backUrl = weekNumber ? `/client?week=${weekNumber}` : '/client'
 
   // Vérifier si la séance est marquée comme terminée par ce client
   const sessionLogs = session.session_log
@@ -83,7 +87,7 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
   return (
     <div>
       {/* Bouton retour */}
-      <Link href="/client" className="text-sm text-[#d4ff00] hover:text-[#c2ee00] mb-4 inline-block transition-colors">
+      <Link href={backUrl} className="text-sm text-[#d4ff00] hover:text-[#c2ee00] mb-4 inline-block transition-colors">
         ← Retour
       </Link>
 

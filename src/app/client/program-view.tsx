@@ -2,6 +2,7 @@
 
 // Vue programme client — navigation par semaine + séances avec progression
 import { useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { WeekNavigator } from '@/components/client/week-navigator'
 import { SessionCard } from '@/components/client/session-card'
 import { ProgressBar } from '@/components/ui/progress-bar'
@@ -20,8 +21,11 @@ function isSessionCompleted(session: any): boolean {
 }
 
 export function ClientProgramView({ program, firstName }: ClientProgramViewProps) {
+  const searchParams = useSearchParams()
   const sortedWeeks = [...program.weeks].sort((a, b) => a.week_number - b.week_number)
-  const [currentWeekNum, setCurrentWeekNum] = useState(sortedWeeks[0]?.week_number ?? 1)
+  const weekParam = Number(searchParams.get('week'))
+  const initialWeek = sortedWeeks.some(w => w.week_number === weekParam) ? weekParam : (sortedWeeks[0]?.week_number ?? 1)
+  const [currentWeekNum, setCurrentWeekNum] = useState(initialWeek)
 
   const currentWeek = sortedWeeks.find((w) => w.week_number === currentWeekNum)
   const sortedSessions = currentWeek
