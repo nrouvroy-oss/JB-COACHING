@@ -75,6 +75,26 @@ export async function resendInvitation(clientId: string) {
   return {}
 }
 
+// Répondre au feedback d'un client sur un exercice
+export async function submitCoachReply(exerciseLogId: string, reply: string) {
+  const user = await requireCoach()
+  if (!user) return { error: 'Non autorisé' }
+
+  const admin = createAdminClient()
+
+  const { error } = await admin
+    .from('exercise_logs')
+    .update({
+      coach_reply: reply || null,
+      coach_reply_at: reply ? new Date().toISOString() : null,
+    })
+    .eq('id', exerciseLogId)
+
+  if (error) return { error: 'Erreur lors de l\'envoi' }
+  revalidatePath(`/coach/clients`)
+  return {}
+}
+
 // Supprime un client et toutes ses données (profil, programmes, logs, compte auth)
 export async function deleteClient(clientId: string) {
   const user = await requireCoach()

@@ -87,11 +87,12 @@ export function ExerciseItem({ sessionExercise, clientId }: ExerciseItemProps) {
             </div>
           )}
 
-          {/* Zone commentaire client */}
+          {/* Zone commentaire client + réponse coach */}
           <div className="mt-2">
             <FeedbackInput
               initialValue={exercise_log?.feedback ?? ''}
               onSubmit={handleFeedback}
+              coachReply={(exercise_log as any)?.coach_reply ?? null}
             />
           </div>
         </div>

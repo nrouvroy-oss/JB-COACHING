@@ -7,9 +7,10 @@ import { Button } from '@/components/ui/button'
 interface FeedbackInputProps {
   initialValue: string
   onSubmit: (feedback: string) => void
+  coachReply?: string | null
 }
 
-export function FeedbackInput({ initialValue, onSubmit }: FeedbackInputProps) {
+export function FeedbackInput({ initialValue, onSubmit, coachReply }: FeedbackInputProps) {
   const [value, setValue] = useState(initialValue)
   const [editing, setEditing] = useState(false)
 
@@ -25,12 +26,20 @@ export function FeedbackInput({ initialValue, onSubmit }: FeedbackInputProps) {
     )
   }
 
-  // Afficher le commentaire existant avec option de modification
+  // Afficher le commentaire existant avec option de modification + réponse coach
   if (!editing && value) {
     return (
-      <button onClick={() => setEditing(true)} className="text-sm text-[#888] italic">
-        &quot;{value}&quot; <span className="text-[#d4ff00] ml-1">modifier</span>
-      </button>
+      <div>
+        <button onClick={() => setEditing(true)} className="text-sm text-[#888] italic">
+          &quot;{value}&quot; <span className="text-[#d4ff00] ml-1">modifier</span>
+        </button>
+        {coachReply && (
+          <div className="mt-1.5 pl-3 border-l-2 border-[#d4ff00]/30">
+            <p className="text-xs text-[#d4ff00] font-medium">Réponse du coach</p>
+            <p className="text-sm text-white leading-relaxed">{coachReply}</p>
+          </div>
+        )}
+      </div>
     )
   }
 

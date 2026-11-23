@@ -1,6 +1,7 @@
 // Vue suivi client — stats, progression par semaine, feedbacks mis en avant
 import type { WeekWithSessions } from '@/lib/types'
 import { ProgressBar } from '@/components/ui/progress-bar'
+import { CoachReplyInput } from '@/components/coach/coach-reply-input'
 
 interface TrackingViewProps {
   weeks: WeekWithSessions[]
@@ -13,7 +14,7 @@ interface SessionStats {
   totalExercises: number
   completedExercises: number
   completedAt: string | null
-  feedbacks: { exerciseName: string; feedback: string; date: string | null }[]
+  feedbacks: { exerciseLogId: string; exerciseName: string; feedback: string; date: string | null; coachReply: string | null }[]
   isDone: boolean
 }
 
@@ -34,9 +35,11 @@ function getSessionStats(session: any): SessionStats {
     }
     if (log?.feedback) {
       feedbacks.push({
+        exerciseLogId: log.id,
         exerciseName: se.exercise?.name ?? 'Exercice',
         feedback: log.feedback,
         date: log.completed_at,
+        coachReply: log.coach_reply ?? null,
       })
     }
   }
@@ -73,7 +76,7 @@ export function TrackingView({ weeks, clientName }: TrackingViewProps) {
   let totalSessions = 0
   let completedSessions = 0
   let totalFeedbacks = 0
-  const allFeedbacks: { clientName: string; exerciseName: string; feedback: string; date: string | null; sessionName: string }[] = []
+  const allFeedbacks: { exerciseLogId: string; clientName: string; exerciseName: string; feedback: string; date: string | null; sessionName: string; coachReply: string | null }[] = []
 
   const weekData = sortedWeeks.map((week) => {
     const sessions = [...week.sessions]
@@ -196,14 +199,18 @@ export function TrackingView({ weeks, clientName }: TrackingViewProps) {
             Feedbacks ({allFeedbacks.length})
           </h3>
           <div className="space-y-2">
-            {allFeedbacks.map((fb, i) => (
-              <div key={i} className="bg-[#1c1c1c] rounded-xl border border-[#2a2a2a] p-3">
+            {allFeedbacks.map((fb) => (
+              <div key={fb.exerciseLogId} className="bg-[#1c1c1c] rounded-xl border border-[#2a2a2a] p-3">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-xs text-[#d4ff00] font-medium">{fb.exerciseName}</span>
                   {fb.date && <span className="text-xs text-[#666]">{formatDate(fb.date)}</span>}
                 </div>
                 <p className="text-sm text-[#aaa] italic leading-relaxed">&ldquo;{fb.feedback}&rdquo;</p>
                 <p className="text-xs text-[#555] mt-1">{fb.sessionName}</p>
+                <CoachReplyInput
+                  exerciseLogId={fb.exerciseLogId}
+                  initialReply={fb.coachReply ?? ''}
+                />
               </div>
             ))}
           </div>
