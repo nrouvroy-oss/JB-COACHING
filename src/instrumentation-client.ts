@@ -12,6 +12,14 @@ Sentry.init({
 
   tracesSampleRate: 1,
 
+  // Filtrer les erreurs de bruit (navigation iOS, extensions navigateur)
+  beforeSend(event) {
+    const msg = event.exception?.values?.[0]?.value ?? ''
+    if (msg.includes('AbortError') || msg.includes('The operation was aborted')) return null
+    if (msg.includes('ResizeObserver loop')) return null
+    return event
+  },
+
   dataCollection: {
     // To disable sending user data and HTTP bodies, uncomment the lines below. For more info visit:
     // https://docs.sentry.io/platforms/javascript/guides/nextjs/configuration/options/#dataCollection
