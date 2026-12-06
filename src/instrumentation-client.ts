@@ -17,6 +17,7 @@ Sentry.init({
     const msg = event.exception?.values?.[0]?.value ?? ''
     if (msg.includes('AbortError') || msg.includes('The operation was aborted')) return null
     if (msg.includes('ResizeObserver loop')) return null
+    if (msg.includes('network error') || msg.includes('Failed to fetch') || msg.includes('Load failed')) return null
     return event
   },
 
