@@ -87,6 +87,8 @@ export async function submitCoachReply(exerciseLogId: string, reply: string) {
     .update({
       coach_reply: reply || null,
       coach_reply_at: reply ? new Date().toISOString() : null,
+      // Marquer comme non lu pour notifier le client (ou lu si réponse effacée)
+      coach_reply_read: reply ? false : true,
     })
     .eq('id', exerciseLogId)
 

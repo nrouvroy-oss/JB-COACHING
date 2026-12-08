@@ -77,6 +77,33 @@ export async function submitFeedback(sessionExerciseId: string, clientId: string
   return {}
 }
 
+// Marquer comme lues les réponses du coach dans une séance (appelé à l'ouverture)
+export async function markCoachRepliesRead(sessionId: string) {
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+
+  // Récupérer les exercices de cette séance
+  const { data: sessionExercises } = await supabase
+    .from('session_exercises')
+    .select('id')
+    .eq('session_id', sessionId)
+
+  if (!sessionExercises || sessionExercises.length === 0) return
+
+  const ids = sessionExercises.map((se) => se.id)
+
+  await supabase
+    .from('exercise_logs')
+    .update({ coach_reply_read: true })
+    .eq('client_id', user.id)
+    .in('session_exercise_id', ids)
+    .not('coach_reply', 'is', null)
+    .eq('coach_reply_read', false)
+
+  revalidatePath('/client')
+}
+
 // Enregistrer le feedback post-séance (RPE, ressenti, complétion, données réelles)
 export async function submitSessionFeedback(
   sessionId: string,

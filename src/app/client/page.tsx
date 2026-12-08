@@ -1,6 +1,7 @@
 // Page principale de l'espace client — charge le programme actif du client
 import { createServerClient } from '@/lib/supabase/server'
 import { ClientProgramView } from './program-view'
+import { CoachReplyBanner } from '@/components/client/coach-reply-banner'
 
 export default async function ClientProgramPage() {
   const supabase = await createServerClient()
@@ -48,6 +49,25 @@ export default async function ClientProgramPage() {
     .eq('client_id', user.id)
 
   const isFirstVisit = (sessionLogCount ?? 0) === 0 && !program
+
+  // Réponses du coach non lues → bannière de notification
+  const { data: unreadReplies } = await supabase
+    .from('exercise_logs')
+    .select('id, session_exercise:session_exercises(session_id, session:sessions(id, name, week:weeks(week_number)))')
+    .eq('client_id', user.id)
+    .not('coach_reply', 'is', null)
+    .eq('coach_reply_read', false)
+
+  // Regrouper par séance (une entrée par séance, avec le lien vers la bonne semaine)
+  const replySessionsMap = new Map<string, { id: string; name: string; weekNumber: number | null }>()
+  for (const log of (unreadReplies ?? [])) {
+    const se = Array.isArray(log.session_exercise) ? log.session_exercise[0] : log.session_exercise
+    const sess = Array.isArray(se?.session) ? se.session[0] : se?.session
+    if (!sess) continue
+    const week = Array.isArray(sess.week) ? sess.week[0] : sess.week
+    replySessionsMap.set(sess.id, { id: sess.id, name: sess.name, weekNumber: week?.week_number ?? null })
+  }
+  const replySessions = Array.from(replySessionsMap.values())
 
   if (!program) {
     return (
@@ -125,5 +145,10 @@ export default async function ClientProgramPage() {
     )
   }
 
-  return <ClientProgramView program={program} firstName={firstName} />
+  return (
+    <>
+      <CoachReplyBanner sessions={replySessions} />
+      <ClientProgramView program={program} firstName={firstName} />
+    </>
+  )
 }

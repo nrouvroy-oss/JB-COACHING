@@ -4,6 +4,7 @@ import { redirect } from 'next/navigation'
 import { ExerciseItem } from '@/components/client/exercise-item'
 import { WorkoutExerciseList } from '@/components/client/workout-exercise-list'
 import { SessionDoneButton } from '@/components/client/session-done-button'
+import { MarkRepliesRead } from '@/components/client/mark-replies-read'
 import Link from 'next/link'
 
 export default async function SessionPage({ params }: { params: Promise<{ id: string }> }) {
@@ -84,8 +85,16 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
         : se.exercise_log,
     }))
 
+  // Y a-t-il des réponses coach non lues dans cette séance ?
+  const hasUnreadReplies = exercises.some(
+    (se) => (se.exercise_log as any)?.coach_reply && (se.exercise_log as any)?.coach_reply_read === false
+  )
+
   return (
     <div>
+      {/* Marque les réponses du coach comme lues à l'ouverture */}
+      {hasUnreadReplies && <MarkRepliesRead sessionId={sessionId} />}
+
       {/* Bouton retour */}
       <Link href={backUrl} className="text-sm text-[#d4ff00] hover:text-[#c2ee00] mb-4 inline-block transition-colors">
         ← Retour
