@@ -5,6 +5,29 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createServerClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 
+// Marquer une nouveauté comme vue par le coach (bannière "Nouveauté")
+export async function dismissAnnouncement(key: string) {
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return
+
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('seen_announcements')
+    .eq('id', user.id)
+    .single()
+
+  const seen: string[] = profile?.seen_announcements ?? []
+  if (seen.includes(key)) return
+
+  await supabase
+    .from('profiles')
+    .update({ seen_announcements: [...seen, key] })
+    .eq('id', user.id)
+
+  revalidatePath('/coach')
+}
+
 export async function createClient(formData: FormData) {
   const email = formData.get('email') as string
   const firstName = formData.get('first_name') as string

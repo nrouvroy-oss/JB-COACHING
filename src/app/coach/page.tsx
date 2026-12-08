@@ -2,6 +2,8 @@
 import { createServerClient } from '@/lib/supabase/server'
 import { CoachDashboardClient } from './dashboard-client'
 import { getMondayOfThisWeek } from '@/lib/date-utils'
+import { AnnouncementBanner } from '@/components/coach/announcement-banner'
+import { COACH_ANNOUNCEMENTS } from '@/lib/announcements'
 
 export default async function CoachDashboard() {
   const supabase = await createServerClient()
@@ -10,11 +12,15 @@ export default async function CoachDashboard() {
   const { data: { user } } = await supabase.auth.getUser()
   const { data: coachProfile } = user ? await supabase
     .from('profiles')
-    .select('first_name, full_name')
+    .select('first_name, full_name, seen_announcements')
     .eq('id', user.id)
     .single() : { data: null }
 
   const coachFirstName = coachProfile?.first_name ?? coachProfile?.full_name?.split(' ')[0] ?? 'Coach'
+
+  // Première nouveauté non encore vue par le coach
+  const seenAnnouncements: string[] = coachProfile?.seen_announcements ?? []
+  const nextAnnouncement = COACH_ANNOUNCEMENTS.find((a) => !seenAnnouncements.includes(a.key)) ?? null
 
   // ── 1. Les clients de ce coach ──
   const { data: allClients } = await supabase
@@ -174,7 +180,9 @@ export default async function CoachDashboard() {
   const isNewCoach = !hasClients && !hasExercises && !hasWorkouts
 
   return (
-    <CoachDashboardClient
+    <>
+      {nextAnnouncement && <AnnouncementBanner announcement={nextAnnouncement} />}
+      <CoachDashboardClient
       stats={{
         clientCount,
         activeThisWeek,
@@ -192,6 +200,7 @@ export default async function CoachDashboard() {
         hasClients,
         hasProgram,
       } : undefined}
-    />
+      />
+    </>
   )
 }
