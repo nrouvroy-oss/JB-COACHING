@@ -1,6 +1,7 @@
 'use client'
 
 // Vue "Mon parcours" — programme actif + historique des programmes terminés
+import Link from 'next/link'
 import { ProgressBar } from '@/components/ui/progress-bar'
 
 interface ProgramData {
@@ -50,6 +51,20 @@ export function ParcoursView({ activeProgram, completedPrograms, userId }: Parco
   return (
     <div>
       <h1 className="text-xl font-bold text-white mb-6" style={{ fontFamily: 'Bricolage Grotesque' }}>Mon parcours</h1>
+
+      {/* Accès à la page « Ma progression » (charges et records par exercice) */}
+      <Link
+        href="/client/parcours/progression"
+        className="flex items-center justify-between gap-3 bg-[#1c1c1c] rounded-2xl border border-[#2a2a2a] hover:border-[#d4ff00]/30 transition-colors p-4 mb-8"
+      >
+        <div>
+          <p className="font-bold text-white text-sm">Ma progression</p>
+          <p className="text-xs text-[#888] mt-0.5">Tes charges et tes records, exercice par exercice</p>
+        </div>
+        <svg className="w-5 h-5 text-[#d4ff00] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+        </svg>
+      </Link>
 
       {/* Programme en cours */}
       {activeProgram && activeStats && (
