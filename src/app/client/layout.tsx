@@ -15,19 +15,17 @@ export default async function ClientLayout({
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect('/login')
 
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('first_name, full_name')
-    .eq('id', user.id)
-    .single()
-
-  // Vérifier si le client a un objectif course (pour afficher ou non l'onglet)
-  const { data: goalExists } = await supabase
-    .from('race_goals')
-    .select('id')
-    .eq('client_id', user.id)
-    .in('status', ['draft', 'pending', 'active', 'completed'])
-    .limit(1)
+  // Profil et présence d'un objectif course : deux questions indépendantes, posées en même temps
+  const [{ data: profile }, { data: goalExists }] = await Promise.all([
+    supabase.from('profiles').select('first_name, full_name').eq('id', user.id).single(),
+    // Objectif course (pour afficher ou non l'onglet)
+    supabase
+      .from('race_goals')
+      .select('id')
+      .eq('client_id', user.id)
+      .in('status', ['draft', 'pending', 'active', 'completed'])
+      .limit(1),
+  ])
 
   const hasGoal = (goalExists?.length ?? 0) > 0
 

@@ -7,65 +7,63 @@ export default async function ClientProgramPage({ params }: { params: Promise<{ 
   const { id: clientId } = await params
   const supabase = await createServerClient()
 
-  // Récupérer le profil du client
-  const { data: client } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('id', clientId)
-    .single()
-
-  if (!client) redirect('/coach')
-
-  // Récupérer le programme actif avec toutes les relations imbriquées
-  const { data: program } = await supabase
-    .from('programs')
-    .select(`
-      *,
-      client:profiles!client_id(*),
-      weeks(
+  // Toutes les données de la page sont indépendantes : on les demande en même temps
+  const [
+    { data: client },
+    { data: program },
+    { data: exercises },
+    { data: workouts },
+    { data: archivedPrograms },
+    { data: allPrograms },
+  ] = await Promise.all([
+    // Profil du client
+    supabase.from('profiles').select('*').eq('id', clientId).single(),
+    // Programme actif avec toutes les relations imbriquées
+    supabase
+      .from('programs')
+      .select(`
         *,
-        sessions(
+        client:profiles!client_id(*),
+        weeks(
           *,
-          session_excluded_exercises(workout_exercise_id),
-          session_exercise_details(workout_exercise_id, sets, reps),
-          session_exercises(
+          sessions(
             *,
-            exercise:exercises(*)
+            session_excluded_exercises(workout_exercise_id),
+            session_exercise_details(workout_exercise_id, sets, reps),
+            session_exercises(
+              *,
+              exercise:exercises(*)
+            )
           )
         )
-      )
-    `)
-    .eq('client_id', clientId)
-    .eq('status', 'active')
-    .single()
+      `)
+      .eq('client_id', clientId)
+      .eq('status', 'active')
+      .single(),
+    // Tous les exercices pour le picker
+    supabase.from('exercises').select('*').order('name'),
+    // Programmes (workouts) avec leurs exercices pour les importer dans les séances
+    supabase
+      .from('workouts')
+      .select('id, name, workout_exercises(id, order_index, coach_notes, exercise:exercises(id, name, category, video_url))')
+      .order('name'),
+    // Plans archivés de ce client
+    supabase
+      .from('programs')
+      .select('id, name, status, created_at, weeks(id, week_number, sessions(id))')
+      .eq('client_id', clientId)
+      .eq('status', 'completed')
+      .order('created_at', { ascending: false }),
+    // Plans d'autres clients (pour copier un plan existant)
+    supabase
+      .from('programs')
+      .select('id, name, client_id, client:profiles!client_id(full_name, first_name, last_name)')
+      .not('client_id', 'is', null)
+      .neq('client_id', clientId)
+      .order('created_at', { ascending: false }),
+  ])
 
-  // Récupérer tous les exercices pour le picker
-  const { data: exercises } = await supabase
-    .from('exercises')
-    .select('*')
-    .order('name')
-
-  // Récupérer les programmes (workouts) avec leurs exercices pour les assigner aux séances
-  const { data: workouts } = await supabase
-    .from('workouts')
-    .select('id, name, workout_exercises(id, order_index, coach_notes, exercise:exercises(id, name, category, video_url))')
-    .order('name')
-
-  // Récupérer les plans archivés de ce client
-  const { data: archivedPrograms } = await supabase
-    .from('programs')
-    .select('id, name, status, created_at, weeks(id, week_number, sessions(id))')
-    .eq('client_id', clientId)
-    .eq('status', 'completed')
-    .order('created_at', { ascending: false })
-
-  // Récupérer les plans d'autres clients (pour copier un plan existant)
-  const { data: allPrograms } = await supabase
-    .from('programs')
-    .select('id, name, client_id, client:profiles!client_id(full_name, first_name, last_name)')
-    .not('client_id', 'is', null)
-    .neq('client_id', clientId)
-    .order('created_at', { ascending: false })
+  if (!client) redirect('/coach')
 
   // Formater la liste pour l'affichage
   const otherClientPrograms = (allPrograms ?? []).map((p: any) => {

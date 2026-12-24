@@ -11,12 +11,48 @@ export default async function ClientProgramPage() {
 
   if (!user) return null
 
-  // Récupérer le prénom du client
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('first_name, full_name, seen_announcements')
-    .eq('id', user.id)
-    .single()
+  // Profil, plan actif, première visite et réponses du coach : quatre questions
+  // indépendantes, posées en même temps
+  const [
+    { data: profile },
+    { data: program },
+    { count: sessionLogCount },
+    { data: unreadReplies },
+  ] = await Promise.all([
+    // Prénom du client + nouveautés déjà vues
+    supabase.from('profiles').select('first_name, full_name, seen_announcements').eq('id', user.id).single(),
+    // Programme actif avec toutes les relations imbriquées
+    supabase
+      .from('programs')
+      .select(`
+        *,
+        weeks(
+          *,
+          sessions(
+            *,
+            workout:workouts(id, name),
+            session_log:session_logs(*),
+            session_exercises(
+              *,
+              exercise:exercises(*),
+              exercise_log:exercise_logs(*)
+            )
+          )
+        )
+      `)
+      .eq('client_id', user.id)
+      .eq('status', 'active')
+      .single(),
+    // Première connexion ? (aucun session_log)
+    supabase.from('session_logs').select('id', { count: 'exact', head: true }).eq('client_id', user.id),
+    // Réponses du coach non lues → bannière de notification
+    supabase
+      .from('exercise_logs')
+      .select('id, session_exercise:session_exercises(session_id, session:sessions(id, name, week:weeks(week_number)))')
+      .eq('client_id', user.id)
+      .not('coach_reply', 'is', null)
+      .eq('coach_reply_read', false),
+  ])
 
   // Prochaine nouveauté que l'athlète n'a pas encore validée (bannière « Nouveauté »)
   const seenAnnouncements: string[] = profile?.seen_announcements ?? []
@@ -25,44 +61,7 @@ export default async function ClientProgramPage() {
   // Utilise first_name en priorité, repli sur le premier mot de full_name pour les anciens comptes
   const firstName = profile?.first_name ?? profile?.full_name?.split(' ')[0] ?? ''
 
-  // Récupérer le programme actif avec toutes les relations imbriquées
-  const { data: program } = await supabase
-    .from('programs')
-    .select(`
-      *,
-      weeks(
-        *,
-        sessions(
-          *,
-          workout:workouts(id, name),
-          session_log:session_logs(*),
-          session_exercises(
-            *,
-            exercise:exercises(*),
-            exercise_log:exercise_logs(*)
-          )
-        )
-      )
-    `)
-    .eq('client_id', user.id)
-    .eq('status', 'active')
-    .single()
-
-  // Vérifier si c'est la première connexion (aucun session_log)
-  const { count: sessionLogCount } = await supabase
-    .from('session_logs')
-    .select('id', { count: 'exact', head: true })
-    .eq('client_id', user.id)
-
   const isFirstVisit = (sessionLogCount ?? 0) === 0 && !program
-
-  // Réponses du coach non lues → bannière de notification
-  const { data: unreadReplies } = await supabase
-    .from('exercise_logs')
-    .select('id, session_exercise:session_exercises(session_id, session:sessions(id, name, week:weeks(week_number)))')
-    .eq('client_id', user.id)
-    .not('coach_reply', 'is', null)
-    .eq('coach_reply_read', false)
 
   // Regrouper par séance (une entrée par séance, avec le lien vers la bonne semaine)
   const replySessionsMap = new Map<string, { id: string; name: string; weekNumber: number | null }>()

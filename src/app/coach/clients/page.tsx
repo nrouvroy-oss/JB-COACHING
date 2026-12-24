@@ -6,27 +6,27 @@ export default async function ClientsPage() {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
 
-  // Récupérer uniquement les clients de ce coach
-  const { data: clients } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('role', 'client')
-    .eq('coach_id', user!.id)
-
-  // Récupérer programmes actifs avec session_logs pour calculer la progression
-  const { data: activePrograms } = await supabase
-    .from('programs')
-    .select(`
-      id, client_id, status,
-      weeks(
-        sessions(
-          id, is_published,
-          session_log:session_logs(client_id, completed, completed_at)
+  // Clients, plans actifs et abonnement : trois questions indépendantes, posées en même temps
+  const [{ data: clients }, { data: activePrograms }, { data: subscription }] = await Promise.all([
+    // Uniquement les clients de ce coach
+    supabase.from('profiles').select('*').eq('role', 'client').eq('coach_id', user!.id),
+    // Programmes actifs avec session_logs pour calculer la progression
+    supabase
+      .from('programs')
+      .select(`
+        id, client_id, status,
+        weeks(
+          sessions(
+            id, is_published,
+            session_log:session_logs(client_id, completed, completed_at)
+          )
         )
-      )
-    `)
-    .eq('status', 'active')
-    .eq('coach_id', user!.id)
+      `)
+      .eq('status', 'active')
+      .eq('coach_id', user!.id),
+    // Statut d'abonnement pour la limite freemium
+    supabase.from('subscriptions').select('status').eq('coach_id', user!.id).single(),
+  ])
 
   // Calculer les stats par client — basé sur les séances terminées (session_logs)
   const clientStats = new Map<string, { status: string; percent: number }>()
@@ -84,13 +84,6 @@ export default async function ClientsPage() {
     if (!dateB) return -1
     return new Date(dateB).getTime() - new Date(dateA).getTime()
   })
-
-  // Vérifier le statut d'abonnement pour la limite freemium
-  const { data: subscription } = await supabase
-    .from('subscriptions')
-    .select('status')
-    .eq('coach_id', user!.id)
-    .single()
 
   const isPro = subscription?.status === 'active'
 
