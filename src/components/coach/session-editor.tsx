@@ -65,6 +65,9 @@ const DAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 export function SessionEditor({ session, sessionNumber, exercises, clientId, workouts = [] }: SessionEditorProps) {
   const [showPicker, setShowPicker] = useState(false)
   const [showWorkoutPicker, setShowWorkoutPicker] = useState(false)
+  // Programme déplié dans la fenêtre d'import (aperçu de ses exercices)
+  const [previewWorkoutId, setPreviewWorkoutId] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
   const [editingSession, setEditingSession] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [editName, setEditName] = useState(session.name)
@@ -84,6 +87,11 @@ export function SessionEditor({ session, sessionNumber, exercises, clientId, wor
   const [editIntensity, setEditIntensity] = useState<string>(session.intensity ?? '')
   const [editObjective, setEditObjective] = useState<string>(session.objective ?? '')
   const router = useRouter()
+
+  function closeWorkoutPicker() {
+    setShowWorkoutPicker(false)
+    setPreviewWorkoutId(null)
+  }
 
   const workoutAssigned = workouts.find(w => w.id === (session as any).workout_id)
 
@@ -549,28 +557,82 @@ export function SessionEditor({ session, sessionNumber, exercises, clientId, wor
       )}
 
       {showWorkoutPicker && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-4" onClick={() => setShowWorkoutPicker(false)}>
-          <div className="bg-[#1c1c1c] rounded-2xl border border-[#2a2a2a] p-4 w-full max-w-sm max-h-80 overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <h3 className="text-sm font-bold text-white mb-3">Importer un programme</h3>
-            <p className="text-xs text-[#666] mb-3">Les exercices seront copiés dans la séance</p>
+        <div className="fixed inset-0 bg-black/60 z-50 flex items-end sm:items-center justify-center p-4" onClick={closeWorkoutPicker}>
+          <div className="bg-[#1c1c1c] rounded-2xl border border-[#2a2a2a] p-4 w-full max-w-sm max-h-[80vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <h3 className="text-sm font-bold text-white mb-1">Importer un programme</h3>
+            <p className="text-xs text-[#666] mb-3">Appuie sur un programme pour voir ses exercices avant de l&apos;importer</p>
             {workouts.length === 0 ? (
               <p className="text-sm text-[#777] text-center py-4">Aucun programme créé</p>
             ) : (
-              <div className="space-y-1">
-                {workouts.map((w) => (
-                  <button
-                    key={w.id}
-                    onClick={async () => {
-                      await importWorkoutToSession(session.id, w.id, clientId)
-                      setShowWorkoutPicker(false)
-                      router.refresh()
-                    }}
-                    className="w-full text-left px-3 py-3 min-h-[44px] rounded-xl transition-colors hover:bg-[#242424] text-white"
-                  >
-                    <p className="text-sm font-medium">{w.name}</p>
-                    <p className="text-xs text-[#888]">{w.workout_exercises?.length ?? 0} exercice{(w.workout_exercises?.length ?? 0) > 1 ? 's' : ''}</p>
-                  </button>
-                ))}
+              <div className="space-y-2">
+                {workouts.map((w) => {
+                  const count = w.workout_exercises?.length ?? 0
+                  const isExpanded = previewWorkoutId === w.id
+                  const sortedExercises = [...(w.workout_exercises ?? [])].sort((a, b) => a.order_index - b.order_index)
+                  return (
+                    <div
+                      key={w.id}
+                      className={`rounded-xl border transition-colors ${isExpanded ? 'border-[#d4ff00]/30 bg-[#141414]' : 'border-[#2a2a2a]'}`}
+                    >
+                      {/* Ligne du programme : un appui déplie l'aperçu des exercices */}
+                      <button
+                        onClick={() => setPreviewWorkoutId(isExpanded ? null : w.id)}
+                        aria-expanded={isExpanded}
+                        className="w-full flex items-center gap-3 text-left px-3 py-3 min-h-[44px] text-white"
+                      >
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium">{w.name}</p>
+                          <p className="text-xs text-[#888]">{count} exercice{count > 1 ? 's' : ''}</p>
+                        </div>
+                        <svg
+                          className={`w-4 h-4 text-[#666] transition-transform duration-200 shrink-0 ${isExpanded ? 'rotate-180' : ''}`}
+                          fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}
+                        >
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </button>
+
+                      {/* Aperçu : exercices dans l'ordre + bouton d'import */}
+                      {isExpanded && (
+                        <div className="px-3 pb-3">
+                          {count === 0 ? (
+                            <p className="text-xs text-[#777] py-2">Ce programme ne contient aucun exercice</p>
+                          ) : (
+                            <ol className="space-y-1.5 mb-3">
+                              {sortedExercises.map((we, i) => (
+                                <li key={we.id} className="flex items-start gap-2">
+                                  <span className="w-5 h-5 rounded-md bg-[#242424] text-[#d4ff00] flex items-center justify-center text-[10px] font-bold shrink-0 mt-0.5">
+                                    {i + 1}
+                                  </span>
+                                  <div className="min-w-0">
+                                    <p className="text-xs text-white">{we.exercise?.name ?? 'Exercice supprimé'}</p>
+                                    {we.exercise?.category && (
+                                      <p className="text-[11px] text-[#666]">{we.exercise.category}</p>
+                                    )}
+                                  </div>
+                                </li>
+                              ))}
+                            </ol>
+                          )}
+                          <Button
+                            size="sm"
+                            className="w-full"
+                            disabled={count === 0 || importing}
+                            onClick={async () => {
+                              setImporting(true)
+                              await importWorkoutToSession(session.id, w.id, clientId)
+                              setImporting(false)
+                              closeWorkoutPicker()
+                              router.refresh()
+                            }}
+                          >
+                            Importer ce programme
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>
