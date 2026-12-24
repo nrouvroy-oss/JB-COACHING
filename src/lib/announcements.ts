@@ -28,3 +28,13 @@ export const COACH_ANNOUNCEMENTS: Announcement[] = [
       'Tu peux maintenant répondre aux commentaires de tes clients, directement depuis leur suivi. Ta réponse apparaît sous leur commentaire et ils sont notifiés à l’ouverture de l’appli.',
   },
 ]
+
+// Nouveautés affichées à l'athlète (espace client), sur le même principe.
+export const CLIENT_ANNOUNCEMENTS: Announcement[] = [
+  {
+    key: 'client-weight-2026-12',
+    title: 'Note tes charges, suis tes progrès',
+    description:
+      'Pendant l’entraînement, tu peux maintenant noter le poids soulevé sur chaque exercice. La fois suivante, l’appli te rappelle ta dernière charge. Tu peux aussi garder une note perso par exercice (réglages, sensations) : toi seul la vois.',
+  },
+]

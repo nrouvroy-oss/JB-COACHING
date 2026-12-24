@@ -5,7 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { createServerClient } from '@/lib/supabase/server'
 import { revalidatePath } from 'next/cache'
 
-// Marquer une nouveauté comme vue par le coach (bannière "Nouveauté")
+// Marquer une nouveauté comme vue (bannière "Nouveauté") — utilisé par le coach et par l'athlète
 export async function dismissAnnouncement(key: string) {
   const supabase = await createServerClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -26,6 +26,7 @@ export async function dismissAnnouncement(key: string) {
     .eq('id', user.id)
 
   revalidatePath('/coach')
+  revalidatePath('/client')
 }
 
 export async function createClient(formData: FormData) {

@@ -2,6 +2,8 @@
 import { createServerClient } from '@/lib/supabase/server'
 import { ClientProgramView } from './program-view'
 import { CoachReplyBanner } from '@/components/client/coach-reply-banner'
+import { AnnouncementBanner } from '@/components/coach/announcement-banner'
+import { CLIENT_ANNOUNCEMENTS } from '@/lib/announcements'
 
 export default async function ClientProgramPage() {
   const supabase = await createServerClient()
@@ -12,9 +14,13 @@ export default async function ClientProgramPage() {
   // Récupérer le prénom du client
   const { data: profile } = await supabase
     .from('profiles')
-    .select('first_name, full_name')
+    .select('first_name, full_name, seen_announcements')
     .eq('id', user.id)
     .single()
+
+  // Prochaine nouveauté que l'athlète n'a pas encore validée (bannière « Nouveauté »)
+  const seenAnnouncements: string[] = profile?.seen_announcements ?? []
+  const nextAnnouncement = CLIENT_ANNOUNCEMENTS.find((a) => !seenAnnouncements.includes(a.key)) ?? null
 
   // Utilise first_name en priorité, repli sur le premier mot de full_name pour les anciens comptes
   const firstName = profile?.first_name ?? profile?.full_name?.split(' ')[0] ?? ''
@@ -154,6 +160,7 @@ export default async function ClientProgramPage() {
 
   return (
     <>
+      {nextAnnouncement && <AnnouncementBanner announcement={nextAnnouncement} />}
       <CoachReplyBanner sessions={replySessions} />
       <ClientProgramView program={visibleProgram} firstName={firstName} />
     </>
