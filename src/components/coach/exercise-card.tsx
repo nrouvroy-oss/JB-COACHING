@@ -40,7 +40,7 @@ export function ExerciseCard({ exercise, onEdit, onDelete, onDuplicate }: Exerci
                 onClick={() => setShowVideo(!showVideo)}
                 className="text-[#d4ff00] hover:text-[#c2ee00] text-xs px-3 py-2 min-h-[44px] flex items-center transition-colors"
               >
-                {showVideo ? 'Masquer' : '▶ Voir'}
+                {showVideo ? 'Masquer' : '▶\uFE0E Voir'}
               </button>
             )}
             {isStandard && onDuplicate && (

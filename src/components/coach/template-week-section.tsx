@@ -68,7 +68,7 @@ export function TemplateWeekSection({ week, exercises, programId, workouts = [] 
         className="w-full flex items-center justify-between p-4 hover:bg-[#242424] transition-colors"
       >
         <h3 className="font-bold text-white">Semaine {week.week_number}</h3>
-        <span className="text-[#777]">{isOpen ? '▼' : '▶'}</span>
+        <span className="text-[#777]">{isOpen ? '▼' : '▶\uFE0E'}</span>
       </button>
 
       {isOpen && (

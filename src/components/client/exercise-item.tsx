@@ -76,7 +76,7 @@ export function ExerciseItem({ sessionExercise, clientId }: ExerciseItemProps) {
               onClick={() => setShowVideo(!showVideo)}
               className="text-sm text-[#d4ff00] hover:text-[#c2ee00] mt-2 transition-colors"
             >
-              {showVideo ? 'Masquer' : '▶ Voir la démo'}
+              {showVideo ? 'Masquer' : '▶\uFE0E Voir la démo'}
             </button>
           )}
 

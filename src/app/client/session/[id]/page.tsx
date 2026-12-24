@@ -134,7 +134,9 @@ export default async function SessionPage({ params }: { params: Promise<{ id: st
             href={`/client/session/${sessionId}/train`}
             className="block w-full bg-[#d4ff00] text-black text-sm font-bold px-4 py-3 rounded-xl hover:bg-[#c2ee00] transition-colors text-center"
           >
-            Commencer l&apos;entraînement ▶
+            Commencer l&apos;entraînement
+            {/* Flèche dessinée : le caractère ▶ s'affichait en émoji gris sur iPhone */}
+            <svg className="inline-block w-3 h-3 ml-1.5 -mt-0.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 001.5.86l11-6.86a1 1 0 000-1.72l-11-6.86a1 1 0 00-1.5.86z" /></svg>
           </Link>
         </div>
       )}

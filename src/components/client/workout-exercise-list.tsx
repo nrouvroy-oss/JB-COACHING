@@ -45,7 +45,9 @@ export function WorkoutExerciseList({ exercises, workoutName, sessionId, details
             href={`/client/session/${sessionId}/train`}
             className="bg-[#d4ff00] text-black text-xs font-bold px-4 py-2 rounded-full hover:bg-[#c2ee00] transition-colors"
           >
-            Commencer ▶
+            Commencer
+            {/* Flèche dessinée : le caractère ▶ s'affichait en émoji gris sur iPhone */}
+            <svg className="inline-block w-3 h-3 ml-1.5 -mt-0.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 001.5.86l11-6.86a1 1 0 000-1.72l-11-6.86a1 1 0 00-1.5.86z" /></svg>
           </Link>
         </div>
 
@@ -93,7 +95,7 @@ export function WorkoutExerciseList({ exercises, workoutName, sessionId, details
                     </div>
                     {we.exercise.video_url && (
                       <span className="text-xs text-[#555] shrink-0">
-                        {activeVideoId === we.id ? '✕' : '▶'}
+                        {activeVideoId === we.id ? '✕' : '▶\uFE0E'}
                       </span>
                     )}
                   </button>
