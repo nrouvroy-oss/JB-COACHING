@@ -10,6 +10,12 @@ export interface Announcement {
 
 export const COACH_ANNOUNCEMENTS: Announcement[] = [
   {
+    key: 'session-drafts-2026-12',
+    title: 'Prépare tes séances à l’avance',
+    description:
+      'Tes nouvelles séances sont maintenant créées en brouillon : ton client ne les voit pas tant que tu n’as pas appuyé sur « Publier » (ou « Publier la semaine »). Tes séances déjà en place restent visibles. Dans le plan, la semaine la plus récente s’affiche désormais en premier.',
+  },
+  {
     key: 'coach-reply-2026-12',
     title: 'Réponds aux commentaires de tes clients',
     description:
