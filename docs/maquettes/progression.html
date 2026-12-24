@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette KTRY — Progression de l'athlète</title>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* Maquette statique : aucune donnée réelle, aucun lien avec l'application */
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0a0a0a; color: #fff; font-family: 'DM Sans', system-ui, sans-serif; padding: 20px 16px 48px; }
+  h1 { font-family: 'Bricolage Grotesque', sans-serif; font-size: 22px; font-weight: 800; }
+  .intro { color: #888; font-size: 13px; margin: 6px 0 24px; max-width: 640px; line-height: 1.5; }
+  .ecrans { display: flex; flex-direction: column; gap: 32px; align-items: center; }
+  .bloc { width: 100%; max-width: 360px; }
+  .etape { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .num { width: 28px; height: 28px; border-radius: 8px; background: #d4ff00; color: #000; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .etape p { font-size: 14px; font-weight: 700; }
+  .etape span { display: block; font-size: 12px; font-weight: 400; color: #888; }
+  .tel { background: #111; border: 1px solid #2a2a2a; border-radius: 28px; padding: 18px 14px 22px; }
+  .carte { background: #1c1c1c; border: 1px solid #2a2a2a; border-radius: 14px; padding: 14px; }
+  .carte + .carte { margin-top: 10px; }
+  .petit { font-size: 11px; color: #888; }
+  .titre { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 18px; }
+  .jaune { color: #d4ff00; }
+  .pastille { display: inline-block; background: rgba(212,255,0,.1); color: #d4ff00; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 999px; }
+  .rappel { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #999; margin: 10px 0; }
+  .champs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .champ { background: #141414; border: 1px solid #333; border-radius: 10px; padding: 8px 10px; }
+  .champ label { display: block; font-size: 10px; color: #777; text-transform: uppercase; letter-spacing: .04em; }
+  .champ b { font-size: 20px; font-family: 'Bricolage Grotesque', sans-serif; }
+  .champ small { font-size: 12px; color: #888; font-weight: 400; }
+  .actif { border-color: #d4ff00; }
+  .bouton { display: block; width: 100%; background: #d4ff00; color: #000; font-weight: 700; font-size: 14px; border: 0; border-radius: 10px; padding: 12px; margin-top: 10px; text-align: center; }
+  .fait { opacity: .55; }
+  .ligne { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .record { background: linear-gradient(135deg, rgba(212,255,0,.18), rgba(212,255,0,.04)); border: 1px solid rgba(212,255,0,.4); border-radius: 14px; padding: 16px; text-align: center; }
+  .record .gros { font-family: 'Bricolage Grotesque', sans-serif; font-weight: 800; font-size: 40px; line-height: 1; color: #d4ff00; margin: 6px 0; }
+  .plus { display: inline-block; background: #d4ff00; color: #000; font-weight: 800; font-size: 12px; padding: 3px 8px; border-radius: 999px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .stat { background: #141414; border-radius: 10px; padding: 8px; text-align: center; }
+  .stat b { display: block; font-family: 'Bricolage Grotesque', sans-serif; font-size: 16px; }
+  .exo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; border-top: 1px solid #2a2a2a; }
+  .exo:first-of-type { border-top: 0; }
+  .exo p { font-size: 13px; font-weight: 500; }
+  .hausse { color: #d4ff00; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .stable { color: #777; font-size: 12px; white-space: nowrap; }
+  svg text { font-family: 'DM Sans', sans-serif; }
+  @media (min-width: 900px) {
+    .ecrans { flex-direction: row; align-items: flex-start; justify-content: center; }
+  }
+</style>
+</head>
+<body>
+  <h1>Progression de l'athlète — maquette</h1>
+  <p class="intro">Trois écrans côté client. Les chiffres sont des exemples. Rien n'est branché : c'est une image de travail pour valider l'idée avant de coder.</p>
+
+  <div class="ecrans">
+
+    <!-- Écran 1 : saisie pendant la séance -->
+    <div class="bloc">
+      <div class="etape"><div class="num">1</div><p>Pendant la séance<span>Saisie de la charge, avec le rappel de la dernière fois</span></p></div>
+      <div class="tel">
+        <p class="petit">Semaine 3 · Muscu haut du corps</p>
+        <p class="titre" style="margin-bottom:12px">Exercice 2 / 5</p>
+
+        <div class="carte fait">
+          <div class="ligne"><p style="font-size:13px;font-weight:500">Tractions</p><span class="petit">Fait · 8 rép.</span></div>
+        </div>
+
+        <div class="carte" style="border-color:rgba(212,255,0,.3)">
+          <div class="ligne">
+            <p style="font-size:15px;font-weight:700">Développé couché</p>
+            <span class="pastille">4 × 8</span>
+          </div>
+          <div class="rappel">↺ La dernière fois : <b style="color:#fff">70 kg × 8</b> · il y a 4 jours</div>
+          <div class="champs">
+            <div class="champ actif"><label>Poids</label><b>72 <small>kg</small></b></div>
+            <div class="champ"><label>Répétitions</label><b>8</b></div>
+          </div>
+          <div class="bouton">Valider l'exercice</div>
+        </div>
+
+        <div class="carte">
+          <div class="ligne"><p style="font-size:13px;font-weight:500">Rowing barre</p><span class="petit">Dernière fois : 50 kg</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Écran 2 : record personnel -->
+    <div class="bloc">
+      <div class="etape"><div class="num">2</div><p>Record battu<span>Célébration immédiate après la validation</span></p></div>
+      <div class="tel">
+        <p class="petit">Semaine 3 · Muscu haut du corps</p>
+        <p class="titre" style="margin-bottom:12px">Bravo Nicolas</p>
+
+        <div class="record">
+          <p style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase" class="jaune">Nouveau record</p>
+          <p class="gros">72 kg</p>
+          <p style="font-size:14px;font-weight:500;margin-bottom:8px">Développé couché</p>
+          <span class="plus">+12 kg en 15 jours</span>
+        </div>
+
+        <div class="carte" style="margin-top:10px">
+          <p class="petit" style="margin-bottom:6px">Dans cette séance</p>
+          <div class="exo"><p>Développé couché</p><span class="hausse">Record · 72 kg</span></div>
+          <div class="exo"><p>Rowing barre</p><span class="hausse">+2,5 kg</span></div>
+          <div class="exo"><p>Tractions</p><span class="stable">= 8 rép.</span></div>
+        </div>
+        <div class="bouton">Voir ma progression</div>
+      </div>
+    </div>
+
+    <!-- Écran 3 : page Ma progression -->
+    <div class="bloc">
+      <div class="etape"><div class="num">3</div><p>Ma progression<span>Dans « Mon parcours » : courbe et liste des exercices</span></p></div>
+      <div class="tel">
+        <p class="petit">Mon parcours</p>
+        <p class="titre" style="margin-bottom:12px">Ma progression</p>
+
+        <div class="carte">
+          <div class="ligne">
+            <p style="font-size:15px;font-weight:700">Développé couché</p>
+            <span class="plus">+12 kg</span>
+          </div>
+          <p class="petit" style="margin-top:2px">6 séances · depuis le 9 décembre</p>
+
+          <svg viewBox="0 0 300 130" width="100%" style="margin-top:8px" role="img" aria-label="Courbe de 60 à 72 kg">
+            <line x1="28" y1="20" x2="290" y2="20" stroke="#2a2a2a" stroke-width="1"/>
+            <line x1="28" y1="60" x2="290" y2="60" stroke="#2a2a2a" stroke-width="1"/>
+            <line x1="28" y1="100" x2="290" y2="100" stroke="#2a2a2a" stroke-width="1"/>
+            <text x="0" y="24" font-size="9" fill="#666">75</text>
+            <text x="0" y="64" font-size="9" fill="#666">65</text>
+            <text x="0" y="104" font-size="9" fill="#666">55</text>
+            <path d="M40 80 L88 80 L136 68 L184 60 L232 40 L280 32 L280 110 L40 110 Z" fill="rgba(212,255,0,.08)"/>
+            <path d="M40 80 L88 80 L136 68 L184 60 L232 40 L280 32" fill="none" stroke="#d4ff00" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="40" cy="80" r="3.5" fill="#1c1c1c" stroke="#d4ff00" stroke-width="2"/>
+            <circle cx="88" cy="80" r="3.5" fill="#1c1c1c" stroke="#d4ff00" stroke-width="2"/>
+            <circle cx="136" cy="68" r="3.5" fill="#1c1c1c" stroke="#d4ff00" stroke-width="2"/>
+            <circle cx="184" cy="60" r="3.5" fill="#1c1c1c" stroke="#d4ff00" stroke-width="2"/>
+            <circle cx="232" cy="40" r="3.5" fill="#1c1c1c" stroke="#d4ff00" stroke-width="2"/>
+            <circle cx="280" cy="32" r="5" fill="#d4ff00"/>
+            <text x="40" y="74" font-size="9" fill="#888" text-anchor="middle">60</text>
+            <text x="272" y="22" font-size="10" fill="#d4ff00" font-weight="700" text-anchor="end">72 kg</text>
+            <text x="40" y="124" font-size="9" fill="#666" text-anchor="middle">9 déc.</text>
+            <text x="280" y="124" font-size="9" fill="#666" text-anchor="end">24 déc.</text>
+          </svg>
+
+          <div class="stats">
+            <div class="stat"><b>60 kg</b><span class="petit">Départ</span></div>
+            <div class="stat"><b class="jaune">72 kg</b><span class="petit">Record</span></div>
+            <div class="stat"><b>+20 %</b><span class="petit">Évolution</span></div>
+          </div>
+        </div>
+
+        <div class="carte">
+          <p class="petit" style="margin-bottom:2px">Mes autres exercices</p>
+          <div class="exo"><div><p>Squat</p><span class="petit">Record 95 kg</span></div><span class="hausse">+10 kg</span></div>
+          <div class="exo"><div><p>Rowing barre</p><span class="petit">Record 52,5 kg</span></div><span class="hausse">+7,5 kg</span></div>
+          <div class="exo"><div><p>Tractions</p><span class="petit">Record 8 rép.</span></div><span class="stable">Stable</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</body>
+</html>

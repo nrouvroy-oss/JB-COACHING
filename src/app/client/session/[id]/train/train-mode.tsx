@@ -4,7 +4,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { toggleSession } from '@/app/client/actions'
+import { toggleSession, saveExercisePerformance, saveExerciseNote } from '@/app/client/actions'
 import { SessionFeedbackModal } from '@/components/client/session-feedback-modal'
 
 interface TrainExercise {
@@ -13,6 +13,34 @@ interface TrainExercise {
   sets?: string
   reps?: string
   exercise: { id: string; name: string; video_url: string; description: string }
+  // Suivi de performance (facultatif)
+  target_weight_kg?: number | null
+  saved?: { weight_kg: number; reps: number | null } | null
+  last?: { weight_kg: number; reps: number | null; performed_at: string } | null
+  note?: string
+}
+
+// Affiche une charge à la française : 72,5 plutôt que 72.5
+function formatKg(value: number): string {
+  return String(value).replace('.', ',')
+}
+
+// « aujourd'hui », « hier », « il y a 4 jours », « il y a 2 semaines »
+function formatAgo(iso: string): string {
+  const days = Math.floor((Date.now() - new Date(iso).getTime()) / 86_400_000)
+  if (days <= 0) return "aujourd'hui"
+  if (days === 1) return 'hier'
+  if (days < 14) return `il y a ${days} jours`
+  if (days < 60) return `il y a ${Math.floor(days / 7)} semaines`
+  return `il y a ${Math.floor(days / 30)} mois`
+}
+
+// Valeurs de départ des champs : déjà saisi > consigne du coach > dernière fois > vide
+function initialEntry(e: TrainExercise): { weight: string; reps: string } {
+  const weight = e.saved?.weight_kg ?? e.target_weight_kg ?? e.last?.weight_kg ?? null
+  const coachReps = e.reps && /^\d+$/.test(e.reps.trim()) ? Number(e.reps.trim()) : null
+  const reps = e.saved ? e.saved.reps : (coachReps ?? e.last?.reps ?? null)
+  return { weight: weight != null ? formatKg(weight) : '', reps: reps != null ? String(reps) : '' }
 }
 
 interface TrainModeProps {
@@ -143,6 +171,76 @@ export function TrainMode({ sessionId, sessionName, workoutName, details, recove
   // Afficher la modal feedback après avoir terminé la séance
   const [showFeedback, setShowFeedback] = useState(false)
   const router = useRouter()
+
+  // Charges et répétitions saisies, par exercice (clé = identifiant de l'exercice)
+  const [entries, setEntries] = useState<Record<string, { weight: string; reps: string }>>(() => {
+    const init: Record<string, { weight: string; reps: string }> = {}
+    for (const e of exercises) if (!init[e.exercise.id]) init[e.exercise.id] = initialEntry(e)
+    return init
+  })
+  // Notes personnelles, par exercice
+  const [notes, setNotes] = useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {}
+    for (const e of exercises) init[e.exercise.id] = e.note ?? ''
+    return init
+  })
+  const [showNote, setShowNote] = useState(false)
+  // Exercices dont l'athlète a modifié la charge ou la note depuis le dernier enregistrement
+  const dirtyEntries = useRef<Set<string>>(new Set())
+  const dirtyNotes = useRef<Set<string>>(new Set())
+
+  function updateEntry(exerciseId: string, field: 'weight' | 'reps', value: string) {
+    dirtyEntries.current.add(exerciseId)
+    setEntries(prev => ({ ...prev, [exerciseId]: { ...prev[exerciseId], [field]: value } }))
+  }
+
+  function updateNote(exerciseId: string, value: string) {
+    dirtyNotes.current.add(exerciseId)
+    setNotes(prev => ({ ...prev, [exerciseId]: value }))
+  }
+
+  // Envoie la charge d'un exercice (champ vide = rien à retenir pour cette séance)
+  function savePerformance(exerciseId: string) {
+    const entry = entries[exerciseId]
+    const weight = parseFloat((entry?.weight ?? '').replace(',', '.'))
+    const reps = parseInt(entry?.reps ?? '', 10)
+    dirtyEntries.current.delete(exerciseId)
+    return saveExercisePerformance(
+      sessionId,
+      exerciseId,
+      Number.isFinite(weight) ? weight : null,
+      Number.isFinite(reps) ? reps : null,
+    )
+  }
+
+  // En changeant d'exercice : on enregistre seulement ce que l'athlète a modifié
+  function saveIfModified(exerciseId: string) {
+    if (dirtyEntries.current.has(exerciseId)) void savePerformance(exerciseId)
+    if (dirtyNotes.current.has(exerciseId)) {
+      dirtyNotes.current.delete(exerciseId)
+      void saveExerciseNote(exerciseId, notes[exerciseId] ?? '')
+    }
+  }
+
+  // En terminant la séance : toutes les charges renseignées sont enregistrées
+  async function saveAll() {
+    const ids = Array.from(new Set(exercises.map(e => e.exercise.id)))
+    const hadSaved = new Set(exercises.filter(e => e.saved).map(e => e.exercise.id))
+    const noteIds = Array.from(dirtyNotes.current)
+    dirtyNotes.current.clear()
+    await Promise.all([
+      ...ids
+        .filter(id => (entries[id]?.weight ?? '').trim() !== '' || hadSaved.has(id) || dirtyEntries.current.has(id))
+        .map(id => savePerformance(id)),
+      ...noteIds.map(id => saveExerciseNote(id, notes[id] ?? '')),
+    ])
+  }
+
+  function goTo(index: number) {
+    if (current) saveIfModified(current.exercise.id)
+    setShowNote(false)
+    setCurrentIndex(index)
+  }
 
   const [timerMode, setTimerMode] = useState<'idle' | 'stopwatch' | 'countdown'>('idle')
   const [timerSeconds, setTimerSeconds] = useState(0)
@@ -279,6 +377,71 @@ export function TrainMode({ sessionId, sessionName, workoutName, details, recove
           </div>
         )}
 
+        {/* Suivi de performance : charge réalisée, rappel de la dernière fois, note personnelle */}
+        {current && (
+          <div className="bg-[#141414] border border-[#2a2a2a] rounded-xl p-3 mb-4">
+            <div className="grid grid-cols-2 gap-2">
+              <label className="block">
+                <span className="block text-[10px] text-[#777] uppercase tracking-wide mb-1">Poids (kg)</span>
+                <input
+                  value={entries[current.exercise.id]?.weight ?? ''}
+                  onChange={(e) => updateEntry(current.exercise.id, 'weight', e.target.value)}
+                  inputMode="decimal"
+                  placeholder="—"
+                  className="w-full px-3 min-h-[44px] bg-[#1c1c1c] border border-[#333] rounded-lg text-base font-bold text-white tabular-nums focus:outline-none focus:ring-1 focus:ring-[#d4ff00] placeholder:text-[#444]"
+                />
+              </label>
+              <label className="block">
+                <span className="block text-[10px] text-[#777] uppercase tracking-wide mb-1">Répétitions</span>
+                <input
+                  value={entries[current.exercise.id]?.reps ?? ''}
+                  onChange={(e) => updateEntry(current.exercise.id, 'reps', e.target.value)}
+                  inputMode="numeric"
+                  placeholder="—"
+                  className="w-full px-3 min-h-[44px] bg-[#1c1c1c] border border-[#333] rounded-lg text-base font-bold text-white tabular-nums focus:outline-none focus:ring-1 focus:ring-[#d4ff00] placeholder:text-[#444]"
+                />
+              </label>
+            </div>
+
+            {(current.target_weight_kg != null || current.last) && (
+              <div className="mt-2 space-y-0.5">
+                {current.target_weight_kg != null && (
+                  <p className="text-xs text-[#d4ff00]">Consigne du coach : {formatKg(current.target_weight_kg)} kg</p>
+                )}
+                {current.last && (
+                  <p className="text-xs text-[#888]">
+                    La dernière fois : <span className="text-white font-semibold">{formatKg(current.last.weight_kg)} kg{current.last.reps ? ` × ${current.last.reps}` : ''}</span> · {formatAgo(current.last.performed_at)}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {/* Note personnelle : privée, retrouvée à chaque fois que cet exercice revient */}
+            {showNote ? (
+              <textarea
+                value={notes[current.exercise.id] ?? ''}
+                onChange={(e) => updateNote(current.exercise.id, e.target.value)}
+                maxLength={500}
+                rows={2}
+                autoFocus
+                placeholder="Réglage du banc, prise, sensation… Visible par toi seul."
+                className="mt-2 w-full px-3 py-2 bg-[#1c1c1c] border border-[#333] rounded-lg text-base text-white focus:outline-none focus:ring-1 focus:ring-[#d4ff00] placeholder:text-[#555]"
+              />
+            ) : (
+              <button
+                onClick={() => setShowNote(true)}
+                className="mt-1 w-full text-left text-xs min-h-[44px] flex items-center gap-1.5 text-[#888] hover:text-white transition-colors"
+              >
+                {notes[current.exercise.id]?.trim() ? (
+                  <span className="line-clamp-2"><span className="text-[#d4ff00] font-semibold">Ma note :</span> {notes[current.exercise.id]}</span>
+                ) : (
+                  <span className="text-[#d4ff00]">+ Ajouter une note perso</span>
+                )}
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Timer */}
         <div className="mb-4">
           {timerMode === 'idle' ? (
@@ -346,7 +509,7 @@ export function TrainMode({ sessionId, sessionName, workoutName, details, recove
         <div className="flex gap-3">
           {hasExercises && (
             <button
-              onClick={() => { if (!isFirst) setCurrentIndex(prev => prev - 1) }}
+              onClick={() => { if (!isFirst) goTo(currentIndex - 1) }}
               disabled={isFirst}
               className={`flex-1 py-3.5 min-h-[48px] rounded-xl text-sm font-semibold transition-all ${
                 isFirst ? 'bg-[#1a1a1a] text-[#333] cursor-not-allowed' : 'bg-[#1a1a1a] text-white hover:bg-[#242424] active:scale-[0.97]'
@@ -359,6 +522,7 @@ export function TrainMode({ sessionId, sessionName, workoutName, details, recove
             <button
               onClick={async () => {
                 setFinishing(true)
+                await saveAll()
                 await toggleSession(sessionId, true)
                 setFinishing(false)
                 setShowFeedback(true)
@@ -369,7 +533,7 @@ export function TrainMode({ sessionId, sessionName, workoutName, details, recove
               {finishing ? 'Enregistrement...' : 'Terminer la séance ✓'}
             </button>
           ) : (
-            <button onClick={() => setCurrentIndex(prev => prev + 1)} className="flex-1 py-3.5 min-h-[48px] rounded-xl text-sm font-bold bg-[#d4ff00] text-black hover:bg-[#c2ee00] transition-all active:scale-[0.97]">
+            <button onClick={() => goTo(currentIndex + 1)} className="flex-1 py-3.5 min-h-[48px] rounded-xl text-sm font-bold bg-[#d4ff00] text-black hover:bg-[#c2ee00] transition-all active:scale-[0.97]">
               Suivant
             </button>
           )}

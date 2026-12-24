@@ -485,7 +485,7 @@ export async function importWorkoutToSession(sessionId: string, workoutId: strin
 // Met à jour les paramètres d'un exercice dans une séance
 export async function updateSessionExercise(
   sessionExerciseId: string,
-  data: { sets?: number; reps?: string; rest_seconds?: number; duration_seconds?: number | null; coach_notes?: string },
+  data: { sets?: number; reps?: string; rest_seconds?: number; duration_seconds?: number | null; coach_notes?: string; target_weight_kg?: number | null },
   clientId: string
 ) {
   const user = await requireCoach()

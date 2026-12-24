@@ -87,6 +87,8 @@ export interface SessionExercise {
   duration_seconds?: number | null
   coach_notes: string
   order_index: number
+  // Charge conseillée par le coach, en kg (facultatif, migration 023)
+  target_weight_kg?: number | null
   source_workout_id?: string | null
   source_workout_name?: string | null
 }

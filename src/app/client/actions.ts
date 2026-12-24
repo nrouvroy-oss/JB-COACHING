@@ -137,3 +137,72 @@ export async function submitSessionFeedback(
   revalidatePath('/client')
   return {}
 }
+
+// Enregistre la charge réellement soulevée par l'athlète sur un exercice d'une séance.
+// Charge vide ou invalide = on retire l'enregistrement de cette séance pour cet exercice.
+export async function saveExercisePerformance(
+  sessionId: string,
+  exerciseId: string,
+  weightKg: number | null,
+  reps: number | null,
+) {
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Non connecté' }
+
+  // Vérifie que la séance est bien visible par ce client (règles d'accès de la base)
+  const { data: session } = await supabase.from('sessions').select('id').eq('id', sessionId).single()
+  if (!session) return { error: 'Séance introuvable' }
+
+  const validWeight = weightKg != null && Number.isFinite(weightKg) && weightKg > 0 && weightKg <= 1000
+  if (!validWeight) {
+    const { error } = await supabase
+      .from('exercise_performances')
+      .delete()
+      .eq('client_id', user.id)
+      .eq('session_id', sessionId)
+      .eq('exercise_id', exerciseId)
+    if (error) return { error: 'Erreur lors de la mise à jour' }
+    return {}
+  }
+
+  const validReps = reps != null && Number.isInteger(reps) && reps > 0 && reps <= 1000 ? reps : null
+
+  const { error } = await supabase
+    .from('exercise_performances')
+    .upsert(
+      {
+        client_id: user.id,
+        session_id: sessionId,
+        exercise_id: exerciseId,
+        weight_kg: Math.round(weightKg * 100) / 100,
+        reps: validReps,
+      },
+      { onConflict: 'client_id,session_id,exercise_id' }
+    )
+
+  if (error) return { error: "Erreur lors de l'enregistrement" }
+  return {}
+}
+
+// Enregistre la note personnelle de l'athlète sur un exercice (privée, retrouvée à chaque séance)
+export async function saveExerciseNote(exerciseId: string, note: string) {
+  const supabase = await createServerClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) return { error: 'Non connecté' }
+
+  const { error } = await supabase
+    .from('exercise_notes')
+    .upsert(
+      {
+        client_id: user.id,
+        exercise_id: exerciseId,
+        note: note.trim().slice(0, 500),
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: 'client_id,exercise_id' }
+    )
+
+  if (error) return { error: "Erreur lors de l'enregistrement" }
+  return {}
+}

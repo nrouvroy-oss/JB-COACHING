@@ -57,9 +57,58 @@ export default async function TrainPage({ params }: { params: Promise<{ id: stri
         coach_notes: se.coach_notes || '',
         sets: se.sets > 0 ? String(se.sets) : '',
         reps: se.reps !== '0' ? se.reps : '',
+        target_weight_kg: se.target_weight_kg != null ? Number(se.target_weight_kg) : null,
         exercise: Array.isArray(se.exercise) ? se.exercise[0] : se.exercise,
       }))
       .filter((se: any) => se.exercise)
+  }
+
+  // ── Suivi de performance : charge déjà saisie, dernière fois, note personnelle ──
+  const exerciseIds: string[] = Array.from(new Set(trainExercises.map((e) => e.exercise.id)))
+
+  if (exerciseIds.length > 0) {
+    const [{ data: currentPerfs }, { data: previousPerfs }, { data: notes }] = await Promise.all([
+      // Ce que l'athlète a déjà saisi pour cette séance (s'il la reprend)
+      supabase
+        .from('exercise_performances')
+        .select('exercise_id, weight_kg, reps')
+        .eq('client_id', user.id)
+        .eq('session_id', sessionId),
+      // Historique sur ces exercices, hors séance en cours, du plus récent au plus ancien
+      supabase
+        .from('exercise_performances')
+        .select('exercise_id, weight_kg, reps, performed_at')
+        .eq('client_id', user.id)
+        .in('exercise_id', exerciseIds)
+        .or(`session_id.is.null,session_id.neq.${sessionId}`)
+        .order('performed_at', { ascending: false })
+        .limit(300),
+      supabase
+        .from('exercise_notes')
+        .select('exercise_id, note')
+        .eq('client_id', user.id)
+        .in('exercise_id', exerciseIds),
+    ])
+
+    const currentMap = new Map((currentPerfs ?? []).map((p) => [p.exercise_id, p]))
+    // La liste est triée du plus récent au plus ancien : on garde la première ligne par exercice
+    const lastMap = new Map<string, { weight_kg: number; reps: number | null; performed_at: string }>()
+    for (const p of (previousPerfs ?? [])) {
+      if (!lastMap.has(p.exercise_id)) lastMap.set(p.exercise_id, p)
+    }
+    const noteMap = new Map((notes ?? []).map((n) => [n.exercise_id, n.note]))
+
+    trainExercises = trainExercises.map((e) => {
+      const current = currentMap.get(e.exercise.id)
+      const last = lastMap.get(e.exercise.id)
+      return {
+        ...e,
+        target_weight_kg: e.target_weight_kg ?? null,
+        saved: current ? { weight_kg: Number(current.weight_kg), reps: current.reps ?? null } : null,
+        last: last ? { weight_kg: Number(last.weight_kg), reps: last.reps ?? null, performed_at: last.performed_at } : null,
+        note: noteMap.get(e.exercise.id) ?? '',
+      }
+    })
   }
 
   // Plus de redirection : le mode entraînement fonctionne même sans exercices (chrono seul)

@@ -79,6 +79,8 @@ export function SessionEditor({ session, sessionNumber, exercises, clientId, wor
   const [editReps, setEditReps] = useState('')
   const [editRest, setEditRest] = useState(0)
   const [editNotes, setEditNotes] = useState('')
+  // Charge conseillée (kg) — texte pour accepter la virgule, vide = pas de consigne
+  const [editWeight, setEditWeight] = useState('')
   // Champs trail optionnels
   const [editSessionType, setEditSessionType] = useState<string>(session.session_type ?? '')
   const [editDurationMinutes, setEditDurationMinutes] = useState<string>(session.duration_minutes != null ? String(session.duration_minutes) : '')
@@ -111,12 +113,16 @@ export function SessionEditor({ session, sessionNumber, exercises, clientId, wor
     setEditReps(se.reps)
     setEditRest(se.rest_seconds)
     setEditNotes(se.coach_notes)
+    setEditWeight(se.target_weight_kg != null ? String(se.target_weight_kg) : '')
   }
 
   async function handleSaveEdit() {
     if (!editingExerciseId) return
+    // Charge : on accepte « 72,5 » ou « 72.5 » ; vide ou invalide = pas de consigne
+    const weight = parseFloat(editWeight.replace(',', '.'))
     await updateSessionExercise(editingExerciseId, {
       sets: editSets, reps: editReps, rest_seconds: editRest, coach_notes: editNotes,
+      target_weight_kg: Number.isFinite(weight) && weight > 0 ? weight : null,
     }, clientId)
     setEditingExerciseId(null)
     router.refresh()
@@ -491,7 +497,7 @@ export function SessionEditor({ session, sessionNumber, exercises, clientId, wor
                     {editingExerciseId === se.id ? (
                       <div className="space-y-2">
                         <p className="text-sm font-medium text-white">{se.exercise.name}</p>
-                        <div className="grid grid-cols-3 gap-2">
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                           <div>
                             <label className="text-xs text-[#888]">Séries</label>
                             <input type="number" value={editSets} onChange={(e) => setEditSets(Number(e.target.value))} min={0} className="w-full px-2 py-2 min-h-[44px] bg-[#242424] border border-[#2a2a2a] rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#d4ff00]" />
@@ -503,6 +509,10 @@ export function SessionEditor({ session, sessionNumber, exercises, clientId, wor
                           <div>
                             <label className="text-xs text-[#888]">Repos (s)</label>
                             <input type="number" value={editRest} onChange={(e) => setEditRest(Number(e.target.value))} min={0} step={15} className="w-full px-2 py-2 min-h-[44px] bg-[#242424] border border-[#2a2a2a] rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#d4ff00]" />
+                          </div>
+                          <div>
+                            <label className="text-xs text-[#888]">Charge (kg)</label>
+                            <input value={editWeight} onChange={(e) => setEditWeight(e.target.value)} inputMode="decimal" placeholder="Libre" className="w-full px-2 py-2 min-h-[44px] bg-[#242424] border border-[#2a2a2a] rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#d4ff00] placeholder:text-[#555]" />
                           </div>
                         </div>
                         <input value={editNotes} onChange={(e) => setEditNotes(e.target.value)} className="w-full px-3 py-2 min-h-[44px] bg-[#242424] border border-[#2a2a2a] rounded-lg text-sm text-white focus:outline-none focus:ring-1 focus:ring-[#d4ff00] placeholder:text-[#555]" placeholder="Consignes..." />
@@ -517,6 +527,7 @@ export function SessionEditor({ session, sessionNumber, exercises, clientId, wor
                           <p className="text-sm font-medium text-white">{se.exercise.name}</p>
                           <p className="text-xs text-[#888]">
                             {se.sets}×{se.reps} · repos {se.rest_seconds}s
+                            {se.target_weight_kg != null && <span className="text-[#d4ff00]"> · {String(se.target_weight_kg).replace('.', ',')} kg</span>}
                             {se.coach_notes && <span className="text-[#666]"> · {se.coach_notes}</span>}
                           </p>
                         </div>
