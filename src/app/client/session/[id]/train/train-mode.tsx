@@ -17,6 +17,8 @@ interface TrainExercise {
   target_weight_kg?: number | null
   saved?: { weight_kg: number; reps: number | null } | null
   last?: { weight_kg: number; reps: number | null; performed_at: string } | null
+  // Meilleure charge déjà réalisée avant cette séance (record à battre)
+  best?: number | null
   note?: string
 }
 
@@ -33,6 +35,79 @@ function formatAgo(iso: string): string {
   if (days < 14) return `il y a ${days} jours`
   if (days < 60) return `il y a ${Math.floor(days / 7)} semaines`
   return `il y a ${Math.floor(days / 30)} mois`
+}
+
+// Convertit la saisie (« 72,5 » ou « 72.5 ») en nombre, ou null si vide / invalide
+function parseKg(value: string | undefined): number | null {
+  const n = parseFloat((value ?? '').replace(',', '.'))
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+// Ligne du bilan de fin de séance pour un exercice
+interface RecapLine {
+  id: string
+  name: string
+  weight: number
+  // record = dépasse la meilleure charge connue ; first = toute première charge notée
+  kind: 'record' | 'up' | 'same' | 'down' | 'first'
+  // Écart en kg : par rapport à l'ancien record (record) ou à la dernière fois (up / down)
+  delta: number
+}
+
+// Bilan affiché après « Terminer la séance » : records battus et évolution par exercice
+function SessionRecap({ lines, onContinue }: { lines: RecapLine[]; onContinue: () => void }) {
+  const records = lines.filter(l => l.kind === 'record')
+  return (
+    <div className="fixed inset-0 bg-[#0a0a0a] z-[55] flex flex-col overflow-y-auto">
+      <div className="flex-1 w-full max-w-md mx-auto px-4 pt-10 pb-6">
+        <p className="text-sm text-[#888]">Séance terminée</p>
+        <h2 className="text-2xl font-extrabold text-white mb-5" style={{ fontFamily: 'Bricolage Grotesque' }}>
+          {records.length > 0 ? 'Bravo, record battu' : 'Ton bilan'}
+        </h2>
+
+        {/* Un encart par record battu */}
+        {records.map(r => (
+          <div key={r.id} className="rounded-2xl border border-[#d4ff00]/40 bg-gradient-to-br from-[#d4ff00]/20 to-[#d4ff00]/5 p-5 text-center mb-3">
+            <p className="text-xs font-bold text-[#d4ff00] uppercase tracking-wider">Nouveau record</p>
+            <p className="text-5xl font-extrabold text-[#d4ff00] leading-none my-2 tabular-nums" style={{ fontFamily: 'Bricolage Grotesque' }}>
+              {formatKg(r.weight)} kg
+            </p>
+            <p className="text-sm font-medium text-white mb-2">{r.name}</p>
+            <span className="inline-block bg-[#d4ff00] text-black text-xs font-extrabold px-2.5 py-1 rounded-full">
+              +{formatKg(r.delta)} kg sur ton ancien record
+            </span>
+          </div>
+        ))}
+
+        {/* Évolution exercice par exercice */}
+        <div className="bg-[#1c1c1c] border border-[#2a2a2a] rounded-2xl px-4 py-2 mt-1">
+          <p className="text-xs text-[#888] pt-2 pb-1">Dans cette séance</p>
+          {lines.map(l => (
+            <div key={l.id} className="flex items-center justify-between gap-3 py-3 border-t border-[#2a2a2a] first:border-t-0">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-white truncate">{l.name}</p>
+                <p className="text-xs text-[#888] tabular-nums">{formatKg(l.weight)} kg</p>
+              </div>
+              {l.kind === 'record' && <span className="text-xs font-bold text-[#d4ff00] whitespace-nowrap">Record</span>}
+              {l.kind === 'up' && <span className="text-xs font-bold text-[#d4ff00] whitespace-nowrap">+{formatKg(l.delta)} kg</span>}
+              {l.kind === 'same' && <span className="text-xs text-[#777] whitespace-nowrap">Stable</span>}
+              {l.kind === 'down' && <span className="text-xs text-[#777] whitespace-nowrap">−{formatKg(l.delta)} kg</span>}
+              {l.kind === 'first' && <span className="text-xs text-[#888] whitespace-nowrap">Première charge</span>}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="shrink-0 w-full max-w-md mx-auto px-4 pb-8">
+        <button
+          onClick={onContinue}
+          className="w-full py-3.5 min-h-[48px] rounded-xl text-sm font-bold bg-[#d4ff00] text-black hover:bg-[#c2ee00] transition-all active:scale-[0.97]"
+        >
+          Continuer
+        </button>
+      </div>
+    </div>
+  )
 }
 
 // Valeurs de départ des champs : déjà saisi > consigne du coach > dernière fois > vide
@@ -185,6 +260,8 @@ export function TrainMode({ sessionId, sessionName, workoutName, details, recove
     return init
   })
   const [showNote, setShowNote] = useState(false)
+  // Bilan de fin de séance (null = pas affiché)
+  const [recap, setRecap] = useState<RecapLine[] | null>(null)
   // Exercices dont l'athlète a modifié la charge ou la note depuis le dernier enregistrement
   const dirtyEntries = useRef<Set<string>>(new Set())
   const dirtyNotes = useRef<Set<string>>(new Set())
@@ -202,13 +279,13 @@ export function TrainMode({ sessionId, sessionName, workoutName, details, recove
   // Envoie la charge d'un exercice (champ vide = rien à retenir pour cette séance)
   function savePerformance(exerciseId: string) {
     const entry = entries[exerciseId]
-    const weight = parseFloat((entry?.weight ?? '').replace(',', '.'))
+    const weight = parseKg(entry?.weight)
     const reps = parseInt(entry?.reps ?? '', 10)
     dirtyEntries.current.delete(exerciseId)
     return saveExercisePerformance(
       sessionId,
       exerciseId,
-      Number.isFinite(weight) ? weight : null,
+      weight,
       Number.isFinite(reps) ? reps : null,
     )
   }
@@ -234,6 +311,30 @@ export function TrainMode({ sessionId, sessionName, workoutName, details, recove
         .map(id => savePerformance(id)),
       ...noteIds.map(id => saveExerciseNote(id, notes[id] ?? '')),
     ])
+  }
+
+  // Construit le bilan : une ligne par exercice dont la charge est renseignée
+  function buildRecap(): RecapLine[] {
+    const seen = new Set<string>()
+    const lines: RecapLine[] = []
+    for (const e of exercises) {
+      const id = e.exercise.id
+      if (seen.has(id)) continue
+      seen.add(id)
+      const weight = parseKg(entries[id]?.weight)
+      if (weight == null) continue
+      const best = e.best ?? null
+      const last = e.last?.weight_kg ?? null
+      const round = (n: number) => Math.round(n * 100) / 100
+      let line: RecapLine
+      if (best == null || last == null) line = { id, name: e.exercise.name, weight, kind: 'first', delta: 0 }
+      else if (weight > best) line = { id, name: e.exercise.name, weight, kind: 'record', delta: round(weight - best) }
+      else if (weight > last) line = { id, name: e.exercise.name, weight, kind: 'up', delta: round(weight - last) }
+      else if (weight < last) line = { id, name: e.exercise.name, weight, kind: 'down', delta: round(last - weight) }
+      else line = { id, name: e.exercise.name, weight, kind: 'same', delta: 0 }
+      lines.push(line)
+    }
+    return lines
   }
 
   function goTo(index: number) {
@@ -290,6 +391,14 @@ export function TrainMode({ sessionId, sessionName, workoutName, details, recove
         <TimerPicker
           onStart={(s) => { setShowPicker(false); startCountdown(s) }}
           onClose={() => setShowPicker(false)}
+        />
+      )}
+
+      {/* Bilan de fin de séance : records et évolution, avant la fenêtre de ressenti */}
+      {recap && (
+        <SessionRecap
+          lines={recap}
+          onContinue={() => { setRecap(null); setShowFeedback(true) }}
         />
       )}
 
@@ -402,6 +511,13 @@ export function TrainMode({ sessionId, sessionName, workoutName, details, recove
                 />
               </label>
             </div>
+
+            {/* Repère en direct : la charge saisie dépasse le record */}
+            {current.best != null && (parseKg(entries[current.exercise.id]?.weight) ?? 0) > current.best && (
+              <p className="mt-2 inline-block bg-[#d4ff00] text-black text-xs font-extrabold px-2.5 py-1 rounded-full">
+                Nouveau record en vue · ancien : {formatKg(current.best)} kg
+              </p>
+            )}
 
             {(current.target_weight_kg != null || current.last) && (
               <div className="mt-2 space-y-0.5">
@@ -525,7 +641,10 @@ export function TrainMode({ sessionId, sessionName, workoutName, details, recove
                 await saveAll()
                 await toggleSession(sessionId, true)
                 setFinishing(false)
-                setShowFeedback(true)
+                // Bilan des charges d'abord (s'il y en a), puis la fenêtre de ressenti
+                const lines = buildRecap()
+                if (lines.length > 0) setRecap(lines)
+                else setShowFeedback(true)
               }}
               disabled={finishing}
               className="flex-1 py-3.5 min-h-[48px] rounded-xl text-sm font-bold bg-[#d4ff00] text-black hover:bg-[#c2ee00] transition-all disabled:opacity-50 active:scale-[0.97]"

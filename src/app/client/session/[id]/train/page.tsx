@@ -93,8 +93,12 @@ export default async function TrainPage({ params }: { params: Promise<{ id: stri
     const currentMap = new Map((currentPerfs ?? []).map((p) => [p.exercise_id, p]))
     // La liste est triée du plus récent au plus ancien : on garde la première ligne par exercice
     const lastMap = new Map<string, { weight_kg: number; reps: number | null; performed_at: string }>()
+    // Meilleure charge déjà réalisée par exercice (hors séance en cours) = record à battre
+    const bestMap = new Map<string, number>()
     for (const p of (previousPerfs ?? [])) {
       if (!lastMap.has(p.exercise_id)) lastMap.set(p.exercise_id, p)
+      const weight = Number(p.weight_kg)
+      if (weight > (bestMap.get(p.exercise_id) ?? 0)) bestMap.set(p.exercise_id, weight)
     }
     const noteMap = new Map((notes ?? []).map((n) => [n.exercise_id, n.note]))
 
@@ -106,6 +110,7 @@ export default async function TrainPage({ params }: { params: Promise<{ id: stri
         target_weight_kg: e.target_weight_kg ?? null,
         saved: current ? { weight_kg: Number(current.weight_kg), reps: current.reps ?? null } : null,
         last: last ? { weight_kg: Number(last.weight_kg), reps: last.reps ?? null, performed_at: last.performed_at } : null,
+        best: bestMap.get(e.exercise.id) ?? null,
         note: noteMap.get(e.exercise.id) ?? '',
       }
     })
