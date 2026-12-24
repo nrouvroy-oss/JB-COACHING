@@ -145,10 +145,17 @@ export default async function ClientProgramPage() {
     )
   }
 
+  // Les brouillons sont déjà bloqués par la base ; on masque en plus les semaines
+  // qui n'ont aucune séance visible (semaines préparées à l'avance par le coach)
+  const visibleProgram = {
+    ...program,
+    weeks: (program.weeks ?? []).filter((w: { sessions?: unknown[] }) => (w.sessions?.length ?? 0) > 0),
+  }
+
   return (
     <>
       <CoachReplyBanner sessions={replySessions} />
-      <ClientProgramView program={program} firstName={firstName} />
+      <ClientProgramView program={visibleProgram} firstName={firstName} />
     </>
   )
 }

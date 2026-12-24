@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { SessionEditor } from '@/components/coach/session-editor'
-import { deleteWeek, addSession, updateWeekTargets } from '@/app/coach/clients/[id]/program/actions'
+import { deleteWeek, addSession, updateWeekTargets, publishWeek } from '@/app/coach/clients/[id]/program/actions'
 import type { WeekWithSessions, Exercise } from '@/lib/types'
 
 // Formate une durée en minutes vers "Xh Xmin" ou "Xmin"
@@ -36,11 +36,14 @@ interface WeekSectionProps {
   exercises: Exercise[]
   clientId: string
   workouts?: WorkoutOption[]
+  // Semaine dépliée à l'arrivée sur la page (seulement la plus récente)
+  defaultOpen?: boolean
 }
 
-export function WeekSection({ week, exercises, clientId, workouts = [] }: WeekSectionProps) {
-  const [isOpen, setIsOpen] = useState(true)
+export function WeekSection({ week, exercises, clientId, workouts = [], defaultOpen = true }: WeekSectionProps) {
+  const [isOpen, setIsOpen] = useState(defaultOpen)
   const [showAddSession, setShowAddSession] = useState(false)
+  const [publishing, setPublishing] = useState(false)
   const [sessionName, setSessionName] = useState('')
   const [selectedDays, setSelectedDays] = useState<string[]>([])
   // État du formulaire objectifs volume hebdomadaire
@@ -86,6 +89,19 @@ export function WeekSection({ week, exercises, clientId, workouts = [] }: WeekSe
   }
 
   const sessionCount = week.sessions?.length ?? 0
+  // Séances pas encore visibles par le client
+  const draftCount = (week.sessions ?? []).filter((s) => s.is_published === false).length
+
+  async function handlePublishWeek() {
+    setPublishing(true)
+    const result = await publishWeek(week.id, clientId)
+    setPublishing(false)
+    if (result.error) {
+      alert(result.error)
+      return
+    }
+    router.refresh()
+  }
   // Indique si au moins un objectif de volume est défini
   const hasTargets = week.target_distance_km != null || week.target_duration_minutes != null || week.target_elevation_gain_m != null
 
@@ -108,6 +124,11 @@ export function WeekSection({ week, exercises, clientId, workouts = [] }: WeekSe
             {/* Compteur séances + objectifs volume */}
             <div className="flex items-center flex-wrap gap-x-2 gap-y-0.5">
               <p className="text-xs text-[#666]">{sessionCount} séance{sessionCount !== 1 ? 's' : ''}</p>
+              {draftCount > 0 && (
+                <span className="bg-[#2a2a2a] text-[#999] text-[11px] px-2 py-0.5 rounded-full font-medium">
+                  {draftCount} brouillon{draftCount !== 1 ? 's' : ''}
+                </span>
+              )}
               {hasTargets && (
                 <p className="text-xs text-[#888]">
                   {[
@@ -188,6 +209,18 @@ export function WeekSection({ week, exercises, clientId, workouts = [] }: WeekSe
 
       {isOpen && (
         <div className="bg-[#141414] p-3 space-y-3">
+          {/* Raccourci : publier tous les brouillons de la semaine en un appui */}
+          {draftCount > 0 && (
+            <div className="flex items-center justify-between gap-3 bg-[#1c1c1c] border border-[#2a2a2a] rounded-xl px-3 py-2">
+              <p className="text-xs text-[#888]">
+                {draftCount} séance{draftCount !== 1 ? 's' : ''} pas encore visible{draftCount !== 1 ? 's' : ''} par le client
+              </p>
+              <Button size="sm" onClick={handlePublishWeek} disabled={publishing} className="shrink-0">
+                Publier la semaine
+              </Button>
+            </div>
+          )}
+
           {/* Séances de la semaine */}
           {[...week.sessions]
             .sort((a, b) => a.order_index - b.order_index)

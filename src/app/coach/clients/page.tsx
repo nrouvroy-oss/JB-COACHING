@@ -20,7 +20,7 @@ export default async function ClientsPage() {
       id, client_id, status,
       weeks(
         sessions(
-          id,
+          id, is_published,
           session_log:session_logs(client_id, completed, completed_at)
         )
       )
@@ -38,6 +38,8 @@ export default async function ClientsPage() {
 
       for (const week of (program.weeks ?? [])) {
         for (const session of ((week as any).sessions ?? [])) {
+          // Les brouillons ne comptent pas : le client ne les voit pas encore
+          if (session.is_published === false) continue
           totalSessions++
           const logs = session.session_log
           if (Array.isArray(logs)) {

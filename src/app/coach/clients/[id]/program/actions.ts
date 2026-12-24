@@ -160,7 +160,8 @@ export async function addSession(weekId: string, name: string, dayOfWeek: string
 
   const { error } = await supabase
     .from('sessions')
-    .insert({ week_id: weekId, name, day_of_week: dayOfWeek, order_index: nextIndex })
+    // Nouvelle séance = brouillon : le client ne la voit qu'après publication
+    .insert({ week_id: weekId, name, day_of_week: dayOfWeek, order_index: nextIndex, is_published: false })
 
   if (error) return { error: "Erreur lors de l'ajout de la séance" }
   revalidatePath(`/coach/clients/${clientId}/program`)
@@ -203,6 +204,56 @@ export async function updateSession(
     })
     .eq('id', sessionId)
   if (error) return { error: 'Erreur lors de la mise à jour' }
+  revalidatePath(`/coach/clients/${clientId}/program`)
+  return {}
+}
+
+// Publie une séance : elle devient visible pour le client
+export async function publishSession(sessionId: string, clientId: string) {
+  const user = await requireCoach()
+  if (!user) return { error: 'Non autorisé' }
+
+  const supabase = await createServerClient()
+  const { error } = await supabase.from('sessions').update({ is_published: true }).eq('id', sessionId)
+  if (error) return { error: 'Erreur lors de la publication' }
+  revalidatePath(`/coach/clients/${clientId}/program`)
+  return {}
+}
+
+// Repasse une séance en brouillon : elle disparaît chez le client
+// Refusé si le client l'a déjà terminée, pour ne pas effacer son historique
+export async function unpublishSession(sessionId: string, clientId: string) {
+  const user = await requireCoach()
+  if (!user) return { error: 'Non autorisé' }
+
+  const supabase = await createServerClient()
+
+  const { count, error: logError } = await supabase
+    .from('session_logs')
+    .select('id', { count: 'exact', head: true })
+    .eq('session_id', sessionId)
+    .eq('completed', true)
+  if (logError) return { error: 'Erreur lors de la vérification' }
+  if ((count ?? 0) > 0) return { error: 'Le client a déjà terminé cette séance : elle ne peut plus repasser en brouillon.' }
+
+  const { error } = await supabase.from('sessions').update({ is_published: false }).eq('id', sessionId)
+  if (error) return { error: 'Erreur lors du passage en brouillon' }
+  revalidatePath(`/coach/clients/${clientId}/program`)
+  return {}
+}
+
+// Publie d'un coup toutes les séances en brouillon d'une semaine
+export async function publishWeek(weekId: string, clientId: string) {
+  const user = await requireCoach()
+  if (!user) return { error: 'Non autorisé' }
+
+  const supabase = await createServerClient()
+  const { error } = await supabase
+    .from('sessions')
+    .update({ is_published: true })
+    .eq('week_id', weekId)
+    .eq('is_published', false)
+  if (error) return { error: 'Erreur lors de la publication' }
   revalidatePath(`/coach/clients/${clientId}/program`)
   return {}
 }
@@ -332,6 +383,8 @@ export async function duplicateProgram(sourceProgramId: string, clientId: string
           order_index: session.order_index,
           details: session.details ?? '',
           recovery: session.recovery ?? '',
+          // Séances copiées = brouillons, le coach publie quand il veut
+          is_published: false,
         })
         .select()
         .single()

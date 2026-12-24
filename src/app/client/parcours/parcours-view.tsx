@@ -35,7 +35,9 @@ function getProgramStats(program: ProgramData, userId: string) {
       }
     }
   }
-  return { totalSessions, completedSessions, totalWeeks: program.weeks.length }
+  // On ne compte que les semaines qui ont au moins une séance visible (les brouillons sont masqués)
+  const totalWeeks = program.weeks.filter((w) => w.sessions.length > 0).length
+  return { totalSessions, completedSessions, totalWeeks }
 }
 
 function formatMonth(dateStr: string) {

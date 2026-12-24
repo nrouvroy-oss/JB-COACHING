@@ -64,6 +64,8 @@ export interface Session {
   name: string
   day_of_week: string
   order_index: number
+  // false = brouillon (invisible pour le client), true = publiée (migration 022)
+  is_published?: boolean
   details?: string
   recovery?: string
   // Champs trail optionnels (ajoutés par migration 017)

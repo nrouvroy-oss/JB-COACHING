@@ -79,7 +79,9 @@ export function TrackingView({ weeks, clientName }: TrackingViewProps) {
   const allFeedbacks: { exerciseLogId: string; clientName: string; exerciseName: string; feedback: string; date: string | null; sessionName: string; coachReply: string | null }[] = []
 
   const weekData = sortedWeeks.map((week) => {
-    const sessions = [...week.sessions]
+    // Les brouillons ne comptent pas dans le suivi : le client ne les voit pas encore
+    const sessions = week.sessions
+      .filter((s) => (s as { is_published?: boolean }).is_published !== false)
       .sort((a, b) => a.order_index - b.order_index)
       .map((s) => {
         const stats = getSessionStats(s)

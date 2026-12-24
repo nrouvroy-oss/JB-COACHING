@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { ExercisePicker } from '@/components/coach/exercise-picker'
-import { deleteSession, updateSession, addExerciseToSession, removeExerciseFromSession, updateSessionExercise, assignWorkoutToSession, excludeWorkoutExercise, includeWorkoutExercise, updateExerciseDetails, importWorkoutToSession } from '@/app/coach/clients/[id]/program/actions'
+import { deleteSession, updateSession, publishSession, unpublishSession, addExerciseToSession, removeExerciseFromSession, updateSessionExercise, assignWorkoutToSession, excludeWorkoutExercise, includeWorkoutExercise, updateExerciseDetails, importWorkoutToSession } from '@/app/coach/clients/[id]/program/actions'
 import type { SessionWithExercises, Exercise, SessionType } from '@/lib/types'
 
 // Traductions françaises des types de séance trail
@@ -66,6 +66,7 @@ export function SessionEditor({ session, sessionNumber, exercises, clientId, wor
   const [showPicker, setShowPicker] = useState(false)
   const [showWorkoutPicker, setShowWorkoutPicker] = useState(false)
   const [editingSession, setEditingSession] = useState(false)
+  const [publishing, setPublishing] = useState(false)
   const [editName, setEditName] = useState(session.name)
   const [editDays, setEditDays] = useState<string[]>(session.day_of_week ? session.day_of_week.split(', ').filter(Boolean) : [])
   const [editDetails, setEditDetails] = useState(session.details ?? '')
@@ -140,6 +141,22 @@ export function SessionEditor({ session, sessionNumber, exercises, clientId, wor
   async function handleDeleteSession() {
     if (!confirm(`Supprimer la séance "${session.name}" ?`)) return
     await deleteSession(session.id, clientId)
+    router.refresh()
+  }
+
+  // Brouillon = séance pas encore visible par le client
+  const isDraft = session.is_published === false
+
+  async function handleTogglePublish() {
+    setPublishing(true)
+    const result = isDraft
+      ? await publishSession(session.id, clientId)
+      : await unpublishSession(session.id, clientId)
+    setPublishing(false)
+    if (result.error) {
+      alert(result.error)
+      return
+    }
     router.refresh()
   }
 
@@ -307,6 +324,12 @@ export function SessionEditor({ session, sessionNumber, exercises, clientId, wor
                 {sessionNumber}
               </span>
               <h4 className="font-bold text-white text-sm">{session.name}</h4>
+              {/* Étiquette de publication : le client ne voit que les séances publiées */}
+              {isDraft ? (
+                <span className="bg-[#2a2a2a] text-[#999] text-[11px] px-2 py-0.5 rounded-full font-medium">Brouillon</span>
+              ) : (
+                <span className="bg-[#d4ff00]/10 text-[#d4ff00] text-[11px] px-2 py-0.5 rounded-full font-medium">Publiée</span>
+              )}
               {workoutAssigned && (
                 <span className="bg-[#d4ff00]/10 text-[#d4ff00] text-[11px] px-2 py-0.5 rounded-full font-medium">
                   {workoutAssigned.name}
@@ -354,7 +377,16 @@ export function SessionEditor({ session, sessionNumber, exercises, clientId, wor
           )}
 
           {/* Actions */}
-          <div className="flex gap-3 mt-3 ml-9">
+          <div className="flex flex-wrap gap-x-3 mt-3 ml-9">
+            <button
+              onClick={handleTogglePublish}
+              disabled={publishing}
+              className={`text-xs transition-colors min-h-[44px] flex items-center disabled:opacity-40 ${
+                isDraft ? 'text-[#d4ff00] hover:text-[#c2ee00] font-bold' : 'text-[#888] hover:text-white'
+              }`}
+            >
+              {isDraft ? 'Publier' : 'Dépublier'}
+            </button>
             <button onClick={() => setEditingSession(true)} className="text-[#d4ff00] hover:text-[#c2ee00] text-xs font-medium transition-colors min-h-[44px] flex items-center">Modifier</button>
             <button onClick={() => setShowWorkoutPicker(true)} className="text-[#888] hover:text-white text-xs transition-colors min-h-[44px] flex items-center">+ Programme</button>
             <button onClick={() => setShowPicker(true)} className="text-[#888] hover:text-white text-xs transition-colors min-h-[44px] flex items-center">+ Exercice</button>

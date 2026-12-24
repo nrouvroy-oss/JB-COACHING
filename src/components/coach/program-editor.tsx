@@ -94,23 +94,26 @@ export function ProgramEditor({ program, exercises, workouts = [] }: ProgramEdit
         )}
       </div>
 
+      {/* Bouton en haut : la nouvelle semaine apparaît juste en dessous */}
+      <Button onClick={handleAddWeek} variant="secondary" className="w-full mb-4">
+        + Ajouter une semaine
+      </Button>
+
+      {/* Semaine la plus récente en premier ; ouvertes à l'arrivée : la plus récente et celles avec des brouillons */}
       <div className="space-y-4">
         {[...program.weeks]
-          .sort((a, b) => a.week_number - b.week_number)
-          .map((week) => (
+          .sort((a, b) => b.week_number - a.week_number)
+          .map((week, index) => (
             <WeekSection
               key={week.id}
               week={week}
+              defaultOpen={index === 0 || week.sessions.some((s) => s.is_published === false)}
               exercises={exercises}
               clientId={program.client_id}
               workouts={workouts}
             />
           ))}
       </div>
-
-      <Button onClick={handleAddWeek} variant="secondary" className="w-full mt-4">
-        + Ajouter une semaine
-      </Button>
     </div>
   )
 }
