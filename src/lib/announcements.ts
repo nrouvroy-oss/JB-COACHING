@@ -16,6 +16,12 @@ export const COACH_ANNOUNCEMENTS: Announcement[] = [
       'Tes nouvelles séances sont maintenant créées en brouillon : ton client ne les voit pas tant que tu n’as pas appuyé sur « Publier » (ou « Publier la semaine »). Tes séances déjà en place restent visibles. Dans le plan, la semaine la plus récente s’affiche désormais en premier.',
   },
   {
+    key: 'exercise-weight-2026-12',
+    title: 'Indique la charge, tes athlètes suivent leurs progrès',
+    description:
+      'En modifiant un exercice d’une séance, tu peux maintenant indiquer une charge conseillée. Pendant l’entraînement, ton athlète note le poids réellement soulevé et retrouve celui de la dernière fois. Il peut aussi garder une note personnelle par exercice.',
+  },
+  {
     key: 'coach-reply-2026-12',
     title: 'Réponds aux commentaires de tes clients',
     description:
